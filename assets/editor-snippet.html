@@ -1,0 +1,1529 @@
+<!-- ES-EDITOR:START -->
+<style id="es-editor-style">
+  /* Bottom-right subtle launcher in presentation mode; centered top bar in Edit Mode */
+  #es-bar {
+    position: fixed;
+    right: 16px;
+    bottom: 10px;
+    z-index: 220;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 5px;
+    background: var(--surface, #ffffff);
+    border: 1.5px solid var(--border, #cbd5e1);
+    border-radius: 999px;
+    padding: 5px 8px;
+    box-shadow: 0 8px 26px rgba(15, 23, 42, 0.14);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    font-size: 13px;
+    line-height: 1;
+    user-select: none;
+    transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  body:not(.es-editing) #es-bar { opacity: 0.78; }
+  body:not(.es-editing) #es-bar:hover { opacity: 1; border-color: var(--accent, #2563eb); }
+
+  body.es-editing #es-bar {
+    top: 10px;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    opacity: 1;
+    border-color: #2563eb;
+    box-shadow: 0 12px 32px rgba(37, 99, 235, 0.24);
+  }
+
+  #es-bar .es-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink, #0f172a);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  #es-bar .es-btn:hover { background: var(--surface-alt, #f1f5f9); }
+  #es-bar .es-btn:disabled { opacity: 0.35; cursor: default; }
+  #es-bar .es-btn-primary { background: #2563eb; color: #ffffff; }
+  #es-bar .es-btn-primary:hover { background: #1d4ed8; color: #ffffff; }
+  #es-bar .es-btn-success { background: #059669; color: #ffffff; }
+  #es-bar .es-btn-success:hover { background: #047857; color: #ffffff; }
+  #es-bar .es-btn-add { background: #eff6ff; color: #2563eb; border-color: rgba(37, 99, 235, 0.28); }
+  #es-bar .es-btn-add:hover { background: #dbeafe; }
+
+  #es-bar .es-status-label {
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    font-weight: 800;
+    color: #059669;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  #es-bar .es-edit-only { display: none; }
+  body.es-editing #es-bar .es-edit-only { display: inline-flex; }
+  body.es-editing #es-bar .es-view-only { display: none; }
+
+  #es-bar .es-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #059669;
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.22);
+    animation: esPulse 1.8s ease-in-out infinite;
+  }
+
+  @keyframes esPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.85); }
+  }
+
+  #es-bar .es-sep { width: 1px; height: 16px; background: var(--border, #cbd5e1); }
+
+  /* + Add Dropdown Menu */
+  #es-add-menu {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 260;
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    background: var(--surface, #ffffff);
+    color: var(--ink, #0f172a);
+    border: 1.5px solid var(--border, #cbd5e1);
+    border-radius: 13px;
+    padding: 6px;
+    min-width: 210px;
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+
+  #es-add-menu.open { display: flex; }
+
+  #es-add-menu button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--ink, #0f172a);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: left;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.12s ease;
+  }
+
+  #es-add-menu button:hover { background: var(--accent-soft, #eff6ff); color: var(--accent, #2563eb); }
+  #es-add-menu .es-menu-sep { height: 1px; background: var(--border, #e2e8f0); margin: 3px 6px; }
+  #es-add-menu .es-menu-hint { font-size: 11px; color: var(--ink-muted, #64748b); padding: 4px 12px 2px; font-weight: 600; }
+
+  /* Edit Mode Visual Cues */
+  body.es-editing .slide.active {
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45), var(--shadow, 0 18px 50px rgba(15, 23, 42, 0.12));
+  }
+
+  body.es-editing,
+  body.es-editing .slide,
+  body.es-editing .slide * {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+  }
+
+  body.es-editing [data-es-editable="1"] {
+    outline: 1.5px dashed rgba(37, 99, 235, 0.30);
+    outline-offset: 2px;
+    border-radius: 4px;
+    cursor: text !important;
+    transition: outline-color 0.12s ease, background-color 0.12s ease;
+  }
+
+  body.es-editing [data-es-editable="1"]:hover {
+    outline-color: rgba(37, 99, 235, 0.78);
+    background-color: rgba(37, 99, 235, 0.04);
+  }
+
+  body.es-editing [data-es-editable="1"]:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+    background-color: rgba(37, 99, 235, 0.06);
+  }
+
+  body.es-editing svg text { cursor: pointer !important; transition: opacity 0.12s ease; }
+  body.es-editing svg text:hover { opacity: 0.72; text-decoration: underline; text-decoration-style: dashed; }
+
+  body.es-editing .es-block-hover {
+    outline: 2px solid rgba(37, 99, 235, 0.55) !important;
+    outline-offset: 2px;
+  }
+
+  body.es-editing .slide.es-drop-active {
+    box-shadow: 0 0 0 4px #059669, var(--shadow, 0 18px 50px rgba(15, 23, 42, 0.12)) !important;
+  }
+
+  /* Newly inserted portable blocks (safe in any theme) */
+  .es-custom-img {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 6px auto;
+    max-width: 100%;
+    position: relative;
+  }
+
+  .es-custom-img img {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    border: 1.5px solid var(--border, #dce3ee);
+    object-fit: contain;
+    background: #ffffff;
+  }
+
+  .es-custom-img figcaption {
+    font-size: 15px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .es-added-block {
+    border-radius: 12px;
+    padding: 12px 16px;
+    position: relative;
+  }
+
+  /* Floating Block Action Bar (Move / Duplicate / Delete) */
+  #es-block-bar {
+    position: fixed;
+    z-index: 245;
+    display: none;
+    align-items: center;
+    gap: 2px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    padding: 3px 5px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.30);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+
+  #es-block-bar.open { display: flex; }
+
+  #es-block-bar .es-blabel {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #93c5fd;
+    padding: 0 5px 0 3px;
+  }
+
+  #es-block-bar button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #es-block-bar button:hover { background: rgba(255, 255, 255, 0.18); }
+  #es-block-bar button.es-del:hover { background: #dc2626; color: #ffffff; }
+
+  /* Floating Text Formatting Toolbar */
+  #es-toolbar {
+    position: fixed;
+    z-index: 255;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 5px 7px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.36);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+
+  #es-toolbar.open { display: flex; }
+
+  #es-toolbar button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #es-toolbar button:hover { background: rgba(255, 255, 255, 0.16); }
+  #es-toolbar .es-tsep { width: 1px; height: 16px; background: rgba(255, 255, 255, 0.22); margin: 0 3px; }
+  #es-toolbar .es-swatch { width: 18px; height: 18px; min-width: 18px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.55); }
+
+  /* Floating Image Action Bar */
+  #es-img-bar {
+    position: fixed;
+    z-index: 252;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 9px;
+    padding: 4px 6px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+
+  #es-img-bar.open { display: flex; }
+
+  #es-img-bar button {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  #es-img-bar button:hover { background: rgba(255, 255, 255, 0.18); }
+  #es-img-bar button.es-del:hover { background: #dc2626; }
+  #es-img-bar .es-tsep { width: 1px; height: 15px; background: rgba(255, 255, 255, 0.22); margin: 0 2px; }
+
+  /* Inline SVG Text Popover */
+  #es-svg-pop {
+    position: fixed;
+    z-index: 265;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface, #ffffff);
+    color: var(--ink, #0f172a);
+    border: 2px solid #2563eb;
+    border-radius: 12px;
+    padding: 12px 14px;
+    width: 290px;
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.28);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+  }
+
+  #es-svg-pop.open { display: flex; }
+  #es-svg-pop label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #2563eb; }
+  #es-svg-pop input[type="text"] { width: 100%; padding: 7px 10px; font-size: 14px; font-weight: 600; border: 1.5px solid var(--border, #cbd5e1); border-radius: 8px; background: var(--surface-alt, #f8fafc); color: var(--ink, #0f172a); outline: none; }
+  #es-svg-pop input[type="text"]:focus { border-color: #2563eb; }
+  #es-svg-pop .es-svg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #es-svg-pop button { appearance: none; border: 1px solid var(--border, #cbd5e1); background: var(--surface-alt, #f1f5f9); color: var(--ink, #0f172a); font-size: 12.5px; font-weight: 700; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
+  #es-svg-pop button.es-apply { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+
+  /* Toast */
+  #es-toast {
+    position: fixed;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 300;
+    background: #0f172a;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 9px 18px;
+    border-radius: 999px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  body:not(.es-editing) #es-toast { top: 16px; }
+  #es-toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+  #es-toast button { appearance: none; border: none; background: #2563eb; color: #ffffff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+  #es-toast button.es-ghost { background: rgba(255, 255, 255, 0.18); }
+</style>
+
+<script id="es-editor-script">
+(function () {
+  if (window.__esEditorLoaded) return;
+  window.__esEditorLoaded = true;
+
+  const EDITABLE_SELECTORS = [
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'p', 'li', 'th', 'td', 'figcaption', 'blockquote',
+    '.subtitle', '.kicker', '.part-badge', '.callout-title',
+    '.img-badge', '.tag', '.flow-node', '.step-label',
+    '.eq-box', '.motor-big-pill', '.chain-item strong', '.chain-item p'
+  ].join(',');
+
+  const BLOCK_SELECTORS = [
+    '.es-added-block', '.es-custom-img',
+    '.card', '.callout', '.chain-item', '.proof-step-card',
+    '.motor-big-pill', '.eq-box', '.visual-frame', '.ai-box', '.flow-node',
+    'ul.clean > li', '.ref-list > li'
+  ].join(',');
+
+  const SKIP_SELECTORS = [
+    '#es-bar', '#es-add-menu', '#es-block-bar', '#es-toolbar', '#es-img-bar', '#es-svg-pop', '#es-toast', '#es-file-input',
+    '.dock', '.overview-modal', '.sim-controls', '.readout-bar',
+    '[data-es-skip="true"]', 'script', 'style', 'canvas', 'button', 'input', 'select', 'textarea'
+  ].join(',');
+
+  let isEditing = false;
+  let fileHandle = null;
+  let activeEl = null;
+  let activeBlock = null;
+  let activeImg = null;
+  let activeSvgText = null;
+  let pendingImageAction = null; // 'insert' | 'replace'
+  let dirty = false;
+  let draftTimer = null;
+  let toastTimer = null;
+  let blockHideTimer = null;
+  let imgHideTimer = null;
+  let textInputTimer = null;
+  let pendingTextSnap = null;
+  let history = [];
+  let historyIdx = -1;
+  const MAX_HISTORY = 60;
+
+  function getRevMeta() {
+    let m = document.querySelector('meta[name="es-rev"]');
+    if (!m) {
+      m = document.createElement('meta');
+      m.setAttribute('name', 'es-rev');
+      m.setAttribute('content', 'initial');
+      document.head.appendChild(m);
+    }
+    return m;
+  }
+
+  const STORAGE_KEY = 'es_draft::' + (location.pathname || 'local') + '::' + (document.title || 'slides');
+
+  function getSlideNodes() {
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    return slides.length ? slides : [document.body];
+  }
+
+  function getActiveSlide() {
+    return document.querySelector('.slide.active') || getSlideNodes()[0];
+  }
+
+  function isSkippable(el) {
+    return !el || !!el.closest(SKIP_SELECTORS);
+  }
+
+  function getEditableTargets(root) {
+    const candidates = Array.from(root.querySelectorAll(EDITABLE_SELECTORS));
+    return candidates.filter((el) => {
+      if (isSkippable(el)) return false;
+      if (el.closest('svg')) return false;
+      if (!el.textContent.trim()) return false;
+      const hasEditableDesc = candidates.some((other) => other !== el && el.contains(other) && !isSkippable(other));
+      return !hasEditableDesc;
+    });
+  }
+
+  function isSafeBlock(el) {
+    if (!el || isSkippable(el)) return false;
+    if (el.classList && (el.classList.contains('slide') || el.classList.contains('deck'))) return false;
+    // Never delete/duplicate blocks that host live interactive canvases/sliders
+    if (el.querySelector && el.querySelector('canvas, .sim-box, .sim-controls')) return false;
+    return true;
+  }
+
+  function findBlockTarget(el) {
+    if (!el || isSkippable(el)) return null;
+    const activeSlide = getActiveSlide();
+    if (!activeSlide.contains(el)) return null;
+    let cur = el.closest(BLOCK_SELECTORS);
+    while (cur && !isSafeBlock(cur)) {
+      cur = cur.parentElement ? cur.parentElement.closest(BLOCK_SELECTORS) : null;
+    }
+    return cur && activeSlide.contains(cur) ? cur : null;
+  }
+
+  function getBlockLabel(el) {
+    if (!el) return 'Block';
+    const cl = el.classList;
+    if (cl.contains('es-custom-img') || cl.contains('visual-frame')) return 'Image';
+    if (cl.contains('callout')) return 'Callout';
+    if (cl.contains('card')) return 'Card';
+    if (cl.contains('eq-box')) return 'Formula';
+    if (cl.contains('motor-big-pill')) return 'Pill';
+    if (cl.contains('chain-item')) return 'Step';
+    if (el.tagName === 'LI') return 'Bullet';
+    if (el.tagName === 'P') return 'Text';
+    return 'Block';
+  }
+
+  /* ------------------------------------------------------------
+     HYBRID UNDO/REDO STACK (keeps Canvas & slider listeners alive!)
+  ------------------------------------------------------------ */
+  function pushAction(action) {
+    if (historyIdx < history.length - 1) history = history.slice(0, historyIdx + 1);
+    history.push(action);
+    if (history.length > MAX_HISTORY) history.shift();
+    else historyIdx++;
+    updateHistoryButtons();
+    saveDraftDebounced();
+  }
+
+  function runUndoRedo(action, isUndo) {
+    if (!action) return;
+    if (action.type === 'html') {
+      const el = action.el;
+      if (!el) return;
+      const v = isUndo ? action.oldVal : action.newVal;
+      el.innerHTML = v.h;
+      if (v.fs) el.style.fontSize = v.fs;
+      else el.style.removeProperty('font-size');
+    } else if (action.type === 'svg') {
+      const v = isUndo ? action.oldVal : action.newVal;
+      action.el.textContent = v.t;
+      if (v.fs) action.el.setAttribute('font-size', v.fs);
+      else action.el.removeAttribute('font-size');
+    } else if (action.type === 'check') {
+      const val = isUndo ? action.oldVal : action.newVal;
+      action.el.checked = val;
+      if (val) action.el.setAttribute('checked', 'checked');
+      else action.el.removeAttribute('checked');
+    } else if (action.type === 'remove') {
+      if (isUndo) {
+        if (action.next && action.next.parentNode === action.parent) action.parent.insertBefore(action.node, action.next);
+        else action.parent.appendChild(action.node);
+        if (isEditing) markEditableElements();
+      } else {
+        action.node.remove();
+      }
+    } else if (action.type === 'insert') {
+      if (isUndo) {
+        action.node.remove();
+      } else {
+        if (action.next && action.next.parentNode === action.parent) action.parent.insertBefore(action.node, action.next);
+        else action.parent.appendChild(action.node);
+        if (isEditing) markEditableElements();
+      }
+    } else if (action.type === 'move') {
+      const parent = isUndo ? action.oldParent : action.newParent;
+      const next = isUndo ? action.oldNext : action.newNext;
+      if (next && next.parentNode === parent) parent.insertBefore(action.node, next);
+      else parent.appendChild(action.node);
+    } else if (action.type === 'attr') {
+      const v = isUndo ? action.oldVal : action.newVal;
+      if (v === null || v === '') action.el.removeAttribute(action.attr);
+      else action.el.setAttribute(action.attr, v);
+    } else if (action.type === 'style') {
+      const v = isUndo ? action.oldVal : action.newVal;
+      if (v) action.el.style[action.prop] = v;
+      else action.el.style.removeProperty(action.prop);
+    }
+    hideBlockBar();
+    hideImgBar();
+    saveDraftDebounced();
+    updateHistoryButtons();
+  }
+
+  function snapshotSlideHtml() {
+    return getSlideNodes().map((s) => {
+      const clone = s.cloneNode(true);
+      clone.querySelectorAll('[data-es-editable]').forEach((el) => {
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('spellcheck');
+        el.removeAttribute('data-es-editable');
+      });
+      clone.querySelectorAll('.es-block-hover, .es-drop-active').forEach((el) => {
+        el.classList.remove('es-block-hover', 'es-drop-active');
+      });
+      return clone.innerHTML;
+    });
+  }
+
+  function saveDraftDebounced() {
+    dirty = true;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          rev: getRevMeta().getAttribute('content') || 'initial',
+          ts: Date.now(),
+          slidesHtml: snapshotSlideHtml()
+        }));
+      } catch (_) {
+        // Ignore quota errors (e.g., very large pasted images) — Save/Export still works!
+      }
+    }, 350);
+  }
+
+  function clearDraft() {
+    dirty = false;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+  }
+
+  /* ------------------------------------------------------------
+     BUILD EDITOR UI
+  ------------------------------------------------------------ */
+  const bar = document.createElement('div');
+  bar.id = 'es-bar';
+  bar.setAttribute('data-es-skip', 'true');
+  bar.innerHTML = `
+    <button class="es-btn es-view-only" id="es-enter" title="Edit text, modules, images & SVG labels (E)">✎ Edit</button>
+    <span class="es-edit-only es-status-label"><span class="es-dot"></span>Edit Mode</span>
+    <span class="es-sep es-edit-only"></span>
+    <button class="es-btn es-edit-only es-btn-add" id="es-add-btn" title="Insert block or image into this slide">+ Add ▾</button>
+    <button class="es-btn es-edit-only" id="es-undo" title="Undo change" disabled>↶ Undo</button>
+    <button class="es-btn es-edit-only" id="es-redo" title="Redo change" disabled>↷ Redo</button>
+    <span class="es-sep es-edit-only"></span>
+    <button class="es-btn es-edit-only es-btn-success" id="es-save" title="Save directly to HTML file (Ctrl+S)">Save</button>
+    <button class="es-btn es-edit-only" id="es-export" title="Download clean standalone HTML copy">↓ Export</button>
+    <button class="es-btn es-edit-only es-btn-primary" id="es-done" title="Exit Edit Mode (Esc)">Done</button>
+  `;
+  document.body.appendChild(bar);
+
+  const addMenu = document.createElement('div');
+  addMenu.id = 'es-add-menu';
+  addMenu.setAttribute('data-es-skip', 'true');
+  addMenu.innerHTML = `
+    <button data-add="image"><span>🖼</span><span>Insert Image…</span></button>
+    <div class="es-menu-sep"></div>
+    <button data-add="text"><span>¶</span><span>Text Block</span></button>
+    <button data-add="card"><span>▭</span><span>Card Module</span></button>
+    <button data-add="callout"><span>▍</span><span>Callout Box</span></button>
+    <button data-add="bullet"><span>•</span><span>Bullet Point</span></button>
+    <button data-add="formula"><span>ƒ</span><span>Formula Box</span></button>
+    <div class="es-menu-sep"></div>
+    <div class="es-menu-hint">Tip: You can also paste (Ctrl+V) or drag an image onto a slide!</div>
+  `;
+  document.body.appendChild(addMenu);
+
+  const blockBar = document.createElement('div');
+  blockBar.id = 'es-block-bar';
+  blockBar.setAttribute('data-es-skip', 'true');
+  blockBar.innerHTML = `
+    <span class="es-blabel" id="es-blabel">Card</span>
+    <button id="es-blk-up" title="Move earlier">↑</button>
+    <button id="es-blk-down" title="Move later">↓</button>
+    <button id="es-blk-dup" title="Duplicate module">⧉</button>
+    <button id="es-blk-del" class="es-del" title="Delete module">🗑</button>
+  `;
+  document.body.appendChild(blockBar);
+
+  const toolbar = document.createElement('div');
+  toolbar.id = 'es-toolbar';
+  toolbar.setAttribute('data-es-skip', 'true');
+  toolbar.innerHTML = `
+    <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+    <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+    <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+    <span class="es-tsep"></span>
+    <button data-size="-2" title="Decrease font size">A-</button>
+    <button data-size="2" title="Increase font size">A+</button>
+    <span class="es-tsep"></span>
+    <button class="es-swatch" data-color="#0f172a" style="background:#0f172a;" title="Dark Ink"></button>
+    <button class="es-swatch" data-color="#2563eb" style="background:#2563eb;" title="Blue"></button>
+    <button class="es-swatch" data-color="#059669" style="background:#059669;" title="Emerald"></button>
+    <button class="es-swatch" data-color="#d97706" style="background:#d97706;" title="Amber"></button>
+    <button class="es-swatch" data-color="#dc2626" style="background:#dc2626;" title="Rose"></button>
+    <button class="es-swatch" data-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+    <span class="es-tsep"></span>
+    <button data-cmd="removeFormat" title="Clear formatting">⌫</button>
+  `;
+  document.body.appendChild(toolbar);
+
+  const imgBar = document.createElement('div');
+  imgBar.id = 'es-img-bar';
+  imgBar.setAttribute('data-es-skip', 'true');
+  imgBar.innerHTML = `
+    <button id="es-img-replace" title="Replace image from computer">↻ Replace</button>
+    <span class="es-tsep"></span>
+    <button id="es-img-sm" title="Shrink image">−</button>
+    <button id="es-img-lg" title="Enlarge image">+</button>
+    <span class="es-tsep"></span>
+    <button id="es-img-del" class="es-del" title="Delete image">🗑 Delete</button>
+  `;
+  document.body.appendChild(imgBar);
+
+  const svgPop = document.createElement('div');
+  svgPop.id = 'es-svg-pop';
+  svgPop.setAttribute('data-es-skip', 'true');
+  svgPop.innerHTML = `
+    <label>Edit Diagram Label (SVG)</label>
+    <input type="text" id="es-svg-input" />
+    <div class="es-svg-row">
+      <div style="display:flex;gap:5px;">
+        <button id="es-svg-sm" title="Smaller text">A-</button>
+        <button id="es-svg-lg" title="Larger text">A+</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="es-svg-cancel">Cancel</button>
+        <button id="es-svg-ok" class="es-apply">Apply</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(svgPop);
+
+  const fileInput = document.createElement('input');
+  fileInput.id = 'es-file-input';
+  fileInput.type = 'file';
+  fileInput.accept = 'image/*';
+  fileInput.style.display = 'none';
+  fileInput.setAttribute('data-es-skip', 'true');
+  document.body.appendChild(fileInput);
+
+  const toast = document.createElement('div');
+  toast.id = 'es-toast';
+  toast.setAttribute('data-es-skip', 'true');
+  document.body.appendChild(toast);
+
+  const btnUndo = bar.querySelector('#es-undo');
+  const btnRedo = bar.querySelector('#es-redo');
+
+  function updateHistoryButtons() {
+    btnUndo.disabled = historyIdx < 0;
+    btnRedo.disabled = historyIdx >= history.length - 1;
+  }
+
+  function showToast(msg, duration = 2600, actions = null) {
+    clearTimeout(toastTimer);
+    toast.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    toast.appendChild(span);
+    if (actions) {
+      actions.forEach(({ label, ghost, onClick }) => {
+        const b = document.createElement('button');
+        b.textContent = label;
+        if (ghost) b.className = 'es-ghost';
+        b.addEventListener('click', () => { toast.classList.remove('show'); onClick(); });
+        toast.appendChild(b);
+      });
+    }
+    toast.classList.add('show');
+    if (duration > 0) toastTimer = setTimeout(() => toast.classList.remove('show'), duration);
+  }
+
+  /* ------------------------------------------------------------
+     EDITABLE MARKING
+  ------------------------------------------------------------ */
+  function markEditableElements() {
+    getSlideNodes().forEach((root) => {
+      getEditableTargets(root).forEach((el) => {
+        el.setAttribute('contenteditable', 'true');
+        el.setAttribute('spellcheck', 'false');
+        el.setAttribute('data-es-editable', '1');
+      });
+    });
+  }
+
+  function unmarkEditableElements() {
+    document.querySelectorAll('[data-es-editable]').forEach((el) => {
+      el.removeAttribute('contenteditable');
+      el.removeAttribute('spellcheck');
+      el.removeAttribute('data-es-editable');
+    });
+    document.querySelectorAll('.es-block-hover, .es-drop-active').forEach((el) => {
+      el.classList.remove('es-block-hover', 'es-drop-active');
+    });
+    if (activeEl) { activeEl.blur(); activeEl = null; }
+    toolbar.classList.remove('open');
+    addMenu.classList.remove('open');
+    hideBlockBar();
+    hideImgBar();
+    closeSvgPop();
+  }
+
+  function setEditMode(on) {
+    isEditing = !!on;
+    document.body.classList.toggle('es-editing', isEditing);
+    if (isEditing) {
+      markEditableElements();
+      showToast('Edit Mode: click text, hover blocks to move/delete, + Add for modules & images', 2900);
+    } else {
+      unmarkEditableElements();
+      showToast(dirty ? 'Unsaved draft kept in browser — press E & Save' : 'Presentation Mode', 2000);
+    }
+  }
+
+  /* ------------------------------------------------------------
+     BLOCK HOVER BAR (Move / Duplicate / Delete)
+  ------------------------------------------------------------ */
+  function hideBlockBar() {
+    if (activeBlock) activeBlock.classList.remove('es-block-hover');
+    activeBlock = null;
+    blockBar.classList.remove('open');
+  }
+
+  function showBlockBar(el) {
+    clearTimeout(blockHideTimer);
+    if (activeBlock && activeBlock !== el) activeBlock.classList.remove('es-block-hover');
+    activeBlock = el;
+    activeBlock.classList.add('es-block-hover');
+    blockBar.querySelector('#es-blabel').textContent = getBlockLabel(el);
+    const rect = el.getBoundingClientRect();
+    blockBar.classList.add('open');
+    const bw = blockBar.offsetWidth || 165;
+    const left = Math.max(8, Math.min(window.innerWidth - bw - 8, rect.right - bw));
+    const top = Math.max(58, Math.min(window.innerHeight - 40, rect.top - 30));
+    blockBar.style.left = `${left}px`;
+    blockBar.style.top = `${top}px`;
+    blockBar.querySelector('#es-blk-up').disabled = !el.previousElementSibling;
+    blockBar.querySelector('#es-blk-down').disabled = !el.nextElementSibling;
+  }
+
+  /* ------------------------------------------------------------
+     IMAGE HOVER BAR (Replace / Resize / Delete)
+  ------------------------------------------------------------ */
+  function hideImgBar() {
+    activeImg = null;
+    imgBar.classList.remove('open');
+  }
+
+  function showImgBar(imgEl) {
+    clearTimeout(imgHideTimer);
+    activeImg = imgEl;
+    const rect = imgEl.getBoundingClientRect();
+    imgBar.classList.add('open');
+    const iw = imgBar.offsetWidth || 220;
+    const left = Math.max(8, Math.min(window.innerWidth - iw - 8, rect.left + rect.width / 2 - iw / 2));
+    const top = Math.max(58, Math.min(window.innerHeight - 40, rect.top + 8));
+    imgBar.style.left = `${left}px`;
+    imgBar.style.top = `${top}px`;
+  }
+
+  document.addEventListener('mouseover', (e) => {
+    if (!isEditing) return;
+    const t = e.target;
+    if (t.closest('#es-bar, #es-add-menu, #es-toolbar, #es-svg-pop, #es-toast, .dock, .overview-modal')) return;
+    if (t.closest('#es-block-bar')) { clearTimeout(blockHideTimer); return; }
+    if (t.closest('#es-img-bar')) { clearTimeout(imgHideTimer); return; }
+
+    if (t.tagName === 'IMG' && getActiveSlide().contains(t)) {
+      showImgBar(t);
+    } else if (activeImg) {
+      clearTimeout(imgHideTimer);
+      imgHideTimer = setTimeout(hideImgBar, 260);
+    }
+
+    const blk = findBlockTarget(t);
+    if (blk) {
+      showBlockBar(blk);
+    } else if (activeBlock) {
+      clearTimeout(blockHideTimer);
+      blockHideTimer = setTimeout(hideBlockBar, 260);
+    }
+  }, true);
+
+  blockBar.addEventListener('mouseenter', () => clearTimeout(blockHideTimer));
+  blockBar.addEventListener('mouseleave', () => { blockHideTimer = setTimeout(hideBlockBar, 240); });
+  imgBar.addEventListener('mouseenter', () => clearTimeout(imgHideTimer));
+  imgBar.addEventListener('mouseleave', () => { imgHideTimer = setTimeout(hideImgBar, 240); });
+
+  blockBar.querySelector('#es-blk-del').addEventListener('click', () => {
+    if (!activeBlock) return;
+    const node = activeBlock, parent = node.parentNode, next = node.nextSibling;
+    node.remove();
+    pushAction({ type: 'remove', node, parent, next });
+    hideBlockBar();
+    showToast('Module deleted — click Undo to restore', 2200);
+  });
+
+  blockBar.querySelector('#es-blk-dup').addEventListener('click', () => {
+    if (!activeBlock) return;
+    const copy = activeBlock.cloneNode(true);
+    copy.classList.remove('es-block-hover');
+    const parent = activeBlock.parentNode;
+    const next = activeBlock.nextSibling;
+    parent.insertBefore(copy, next);
+    markEditableElements();
+    pushAction({ type: 'insert', node: copy, parent, next });
+    showToast('Module duplicated ✓', 1800);
+  });
+
+  blockBar.querySelector('#es-blk-up').addEventListener('click', () => {
+    if (!activeBlock || !activeBlock.previousElementSibling) return;
+    const node = activeBlock, parent = node.parentNode, oldNext = node.nextSibling;
+    const prev = node.previousElementSibling;
+    parent.insertBefore(node, prev);
+    pushAction({ type: 'move', node, oldParent: parent, oldNext, newParent: parent, newNext: prev });
+    showBlockBar(node);
+  });
+
+  blockBar.querySelector('#es-blk-down').addEventListener('click', () => {
+    if (!activeBlock || !activeBlock.nextElementSibling) return;
+    const node = activeBlock, parent = node.parentNode, oldNext = node.nextSibling;
+    const afterNext = node.nextElementSibling.nextSibling;
+    parent.insertBefore(node, afterNext);
+    pushAction({ type: 'move', node, oldParent: parent, oldNext, newParent: parent, newNext: afterNext });
+    showBlockBar(node);
+  });
+
+  /* ------------------------------------------------------------
+     IMAGE COMPRESSION (Base64 data URI -> 100% offline-portable!)
+  ------------------------------------------------------------ */
+  function readImageAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Read failed'));
+      reader.onload = () => {
+        const rawUrl = reader.result;
+        if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+          resolve(rawUrl);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) { resolve(rawUrl); return; }
+          if (w <= maxDim && h <= maxDim && file.size < 650 * 1024) {
+            resolve(rawUrl);
+            return;
+          }
+          const scale = Math.min(1, maxDim / Math.max(w, h));
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+          resolve(c.toDataURL(outType, 0.86));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function getInsertContainer(slide) {
+    // Prefer inserting inside the active editable element's parent container if inside slide
+    if (activeEl && slide.contains(activeEl)) {
+      const ul = activeEl.closest('ul');
+      if (ul && slide.contains(ul)) return { parent: ul, mode: 'list' };
+      const bodyLike = activeEl.closest('.slide-body, .card, .callout');
+      if (bodyLike && slide.contains(bodyLike) && !bodyLike.querySelector('canvas')) return { parent: bodyLike, mode: 'container' };
+    }
+    const body = slide.querySelector('.slide-body');
+    if (body) return { parent: body, mode: 'container' };
+    return { parent: slide, mode: 'container' };
+  }
+
+  async function insertImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      const slide = getActiveSlide();
+      const fig = document.createElement('figure');
+      fig.className = 'es-custom-img es-added-block';
+      fig.style.width = '48%';
+      fig.style.padding = '4px';
+      fig.innerHTML = `<img src="${dataUrl}" alt="${(file.name || 'Inserted image').replace(/"/g, '&quot;')}" /><figcaption>Click to edit caption</figcaption>`;
+      const { parent } = getInsertContainer(slide);
+      parent.appendChild(fig);
+      markEditableElements();
+      pushAction({ type: 'insert', node: fig, parent, next: null });
+      showToast('Image inserted (embedded offline) ✓', 2300);
+    } catch (_) {
+      showToast('Could not read image file', 2200);
+    }
+  }
+
+  async function replaceActiveImage(file) {
+    if (!activeImg || !file || !file.type.startsWith('image/')) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      const oldSrc = activeImg.getAttribute('src');
+      activeImg.setAttribute('src', dataUrl);
+      pushAction({ type: 'attr', el: activeImg, attr: 'src', oldVal: oldSrc, newVal: dataUrl });
+      showToast('Image replaced ✓', 2000);
+    } catch (_) {
+      showToast('Could not replace image', 2200);
+    }
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    if (pendingImageAction === 'replace' && activeImg) replaceActiveImage(file);
+    else insertImageFile(file);
+    pendingImageAction = null;
+  });
+
+  imgBar.querySelector('#es-img-replace').addEventListener('click', () => {
+    if (!activeImg) return;
+    pendingImageAction = 'replace';
+    fileInput.click();
+  });
+
+  imgBar.querySelector('#es-img-sm').addEventListener('click', () => {
+    if (!activeImg) return;
+    const target = activeImg.closest('.es-custom-img') || activeImg;
+    const oldW = target.style.width || '';
+    const parentW = target.parentElement ? target.parentElement.clientWidth : 600;
+    const curPct = oldW.endsWith('%') ? parseFloat(oldW) : Math.round((target.getBoundingClientRect().width / Math.max(1, parentW)) * 100);
+    const nextW = Math.max(18, curPct - 10) + '%';
+    target.style.width = nextW;
+    target.style.maxWidth = '100%';
+    pushAction({ type: 'style', el: target, prop: 'width', oldVal: oldW, newVal: nextW });
+    showImgBar(activeImg);
+  });
+
+  imgBar.querySelector('#es-img-lg').addEventListener('click', () => {
+    if (!activeImg) return;
+    const target = activeImg.closest('.es-custom-img') || activeImg;
+    const oldW = target.style.width || '';
+    const parentW = target.parentElement ? target.parentElement.clientWidth : 600;
+    const curPct = oldW.endsWith('%') ? parseFloat(oldW) : Math.round((target.getBoundingClientRect().width / Math.max(1, parentW)) * 100);
+    const nextW = Math.min(100, curPct + 10) + '%';
+    target.style.width = nextW;
+    target.style.maxWidth = '100%';
+    pushAction({ type: 'style', el: target, prop: 'width', oldVal: oldW, newVal: nextW });
+    showImgBar(activeImg);
+  });
+
+  imgBar.querySelector('#es-img-del').addEventListener('click', () => {
+    if (!activeImg) return;
+    const target = activeImg.closest('.es-custom-img') || activeImg;
+    const parent = target.parentNode, next = target.nextSibling;
+    target.remove();
+    pushAction({ type: 'remove', node: target, parent, next });
+    hideImgBar();
+    showToast('Image deleted — click Undo to restore', 2200);
+  });
+
+  // Drag-and-drop & Paste image directly onto the active slide!
+  document.addEventListener('dragover', (e) => {
+    if (!isEditing) return;
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+      e.preventDefault();
+      getActiveSlide().classList.add('es-drop-active');
+    }
+  });
+  document.addEventListener('dragleave', (e) => {
+    if (!isEditing) return;
+    if (e.target === getActiveSlide()) getActiveSlide().classList.remove('es-drop-active');
+  });
+  document.addEventListener('drop', (e) => {
+    if (!isEditing) return;
+    getActiveSlide().classList.remove('es-drop-active');
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length && files[0].type.startsWith('image/')) {
+      e.preventDefault();
+      insertImageFile(files[0]);
+    }
+  });
+  document.addEventListener('paste', (e) => {
+    if (!isEditing) return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) {
+          e.preventDefault();
+          insertImageFile(f);
+          return;
+        }
+      }
+    }
+  });
+
+  /* ------------------------------------------------------------
+     + ADD MODULE MENU
+  ------------------------------------------------------------ */
+  bar.querySelector('#es-add-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    addMenu.classList.toggle('open');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#es-add-menu, #es-add-btn')) addMenu.classList.remove('open');
+  });
+
+  addMenu.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-add]');
+    if (!btn) return;
+    const kind = btn.dataset.add;
+    addMenu.classList.remove('open');
+
+    if (kind === 'image') {
+      pendingImageAction = 'insert';
+      fileInput.click();
+      return;
+    }
+
+    const slide = getActiveSlide();
+    let { parent, mode } = getInsertContainer(slide);
+    let node;
+
+    if (kind === 'text') {
+      node = document.createElement('p');
+      node.className = 'es-added-block';
+      node.style.padding = '4px 6px';
+      node.textContent = 'New text block — click to edit.';
+    } else if (kind === 'card') {
+      node = document.createElement('div');
+      node.className = 'card es-added-block';
+      node.style.cssText = 'background:var(--surface-alt,#f5f7fb);border:1.5px solid var(--border,#dce3ee);border-radius:14px;padding:14px 18px;margin-top:6px;';
+      node.innerHTML = '<h3>New Module Title</h3><p>Click to type your key takeaway here.</p>';
+    } else if (kind === 'callout') {
+      node = document.createElement('div');
+      node.className = 'callout es-added-block';
+      node.style.cssText = 'border-left:5px solid var(--accent,#2563eb);background:var(--accent-soft,#eff6ff);border-radius:0 12px 12px 0;padding:12px 18px;margin-top:6px;';
+      node.innerHTML = '<div class="callout-title">Key Point</div><p>Summarize the core physics insight here.</p>';
+    } else if (kind === 'formula') {
+      node = document.createElement('div');
+      node.className = 'eq-box es-added-block';
+      node.style.cssText = 'margin-top:6px;';
+      node.textContent = 'F = m a   (click to edit)';
+    } else if (kind === 'bullet') {
+      const li = document.createElement('li');
+      li.textContent = 'New bullet point — click to edit.';
+      if (mode === 'list') {
+        node = li;
+      } else {
+        const existingUl = slide.querySelector('ul.clean, ul');
+        if (existingUl && !existingUl.closest('.sim-box, .overview-modal')) {
+          parent = existingUl;
+          node = li;
+        } else {
+          node = document.createElement('ul');
+          node.className = 'clean es-added-block';
+          node.style.marginTop = '6px';
+          node.appendChild(li);
+        }
+      }
+    }
+
+    if (node) {
+      parent.appendChild(node);
+      markEditableElements();
+      pushAction({ type: 'insert', node, parent, next: null });
+      const focusTarget = node.matches('[data-es-editable="1"]') ? node : node.querySelector('[data-es-editable="1"]');
+      if (focusTarget) {
+        focusTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        focusTarget.focus();
+      }
+      showToast(`Added ${kind} module ✓`, 1900);
+    }
+  });
+
+  /* ------------------------------------------------------------
+     EVENT GUARDS (shortcuts & clicks inside interactive cards)
+  ------------------------------------------------------------ */
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const isFormEl = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+
+    if (isEditing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      saveHtml(false);
+      return;
+    }
+
+    if (svgPop.classList.contains('open')) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeSvgPop(); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); applySvgPop(); }
+      return;
+    }
+
+    if (!isEditing && !isFormEl && !t.isContentEditable && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'e') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setEditMode(true);
+      return;
+    }
+
+    if (isEditing) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (addMenu.classList.contains('open')) addMenu.classList.remove('open');
+        else setEditMode(false);
+        return;
+      }
+      if (t && (t.isContentEditable || isFormEl || (t.closest && t.closest('[data-es-editable]')))) {
+        e.stopImmediatePropagation();
+      } else if ([' ', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'o', 'O', 'd', 'D', 'f', 'F', 't', 'T'].includes(e.key)) {
+        e.stopImmediatePropagation();
+      }
+    }
+  }, true);
+
+  document.addEventListener('click', (e) => {
+    if (!isEditing) return;
+    const t = e.target;
+    if (t.closest('#es-bar, #es-add-menu, #es-block-bar, #es-toolbar, #es-img-bar, #es-svg-pop, #es-toast, .dock, .overview-modal')) return;
+
+    if (t && t.tagName && t.tagName.toLowerCase() === 'text' && t.closest('svg')) {
+      e.preventDefault();
+      e.stopPropagation();
+      openSvgPop(t);
+      return;
+    }
+
+    const ed = t.closest('[data-es-editable="1"]');
+    if (ed) {
+      activeEl = ed;
+      e.stopPropagation();
+    }
+  }, true);
+
+  // Track text edits cleanly for hybrid Undo/Redo
+  document.addEventListener('focusin', (e) => {
+    if (!isEditing) return;
+    const ed = e.target && e.target.closest && e.target.closest('[data-es-editable="1"]');
+    if (ed) {
+      activeEl = ed;
+      pendingTextSnap = { el: ed, val: { h: ed.innerHTML, fs: ed.style.fontSize || '' } };
+    }
+  }, true);
+
+  function commitPendingText() {
+    if (!pendingTextSnap) return;
+    const { el, val } = pendingTextSnap;
+    const cur = { h: el.innerHTML, fs: el.style.fontSize || '' };
+    if (cur.h !== val.h || cur.fs !== val.fs) {
+      pushAction({ type: 'html', el, oldVal: val, newVal: cur });
+      pendingTextSnap = { el, val: cur };
+    }
+  }
+
+  document.addEventListener('focusout', () => {
+    if (!isEditing) return;
+    clearTimeout(textInputTimer);
+    commitPendingText();
+    pendingTextSnap = null;
+  }, true);
+
+  document.addEventListener('input', (e) => {
+    if (!isEditing) return;
+    const ed = e.target && e.target.closest && e.target.closest('[data-es-editable="1"]');
+    if (ed) {
+      if (!pendingTextSnap || pendingTextSnap.el !== ed) {
+        pendingTextSnap = { el: ed, val: { h: ed.innerHTML, fs: ed.style.fontSize || '' } };
+      }
+      saveDraftDebounced();
+      clearTimeout(textInputTimer);
+      textInputTimer = setTimeout(commitPendingText, 600);
+    }
+  }, true);
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.type === 'checkbox') {
+      const val = !!e.target.checked;
+      if (val) e.target.setAttribute('checked', 'checked');
+      else e.target.removeAttribute('checked');
+      if (isEditing) pushAction({ type: 'check', el: e.target, oldVal: !val, newVal: val });
+    }
+  }, true);
+
+  /* ------------------------------------------------------------
+     FLOATING SELECTION FORMATTING TOOLBAR
+  ------------------------------------------------------------ */
+  function positionToolbar() {
+    if (!isEditing) { toolbar.classList.remove('open'); return; }
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.toString().trim()) { toolbar.classList.remove('open'); return; }
+    const anchorEl = (sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement);
+    if (!anchorEl || !anchorEl.closest('[data-es-editable="1"]')) { toolbar.classList.remove('open'); return; }
+    activeEl = anchorEl.closest('[data-es-editable="1"]');
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    toolbar.classList.add('open');
+    const tw = toolbar.offsetWidth || 320, th = toolbar.offsetHeight || 38;
+    const left = Math.max(12, Math.min(window.innerWidth - tw - 12, rect.left + rect.width / 2 - tw / 2));
+    const top = rect.top > th + 62 ? rect.top - th - 10 : rect.bottom + 10;
+    toolbar.style.left = `${left}px`;
+    toolbar.style.top = `${top}px`;
+  }
+
+  document.addEventListener('selectionchange', () => { if (isEditing) requestAnimationFrame(positionToolbar); });
+  toolbar.addEventListener('mousedown', (e) => e.preventDefault());
+
+  toolbar.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || !activeEl) return;
+    const oldVal = { h: activeEl.innerHTML, fs: activeEl.style.fontSize || '' };
+    const cmd = btn.dataset.cmd, col = btn.dataset.color, sizeDelta = btn.dataset.size;
+    if (cmd) document.execCommand(cmd, false, null);
+    else if (col) document.execCommand('foreColor', false, col);
+    else if (sizeDelta) {
+      const cur = parseFloat(getComputedStyle(activeEl).fontSize) || 18;
+      activeEl.style.fontSize = Math.max(11, Math.min(72, cur + Number(sizeDelta))) + 'px';
+    }
+    const newVal = { h: activeEl.innerHTML, fs: activeEl.style.fontSize || '' };
+    if (newVal.h !== oldVal.h || newVal.fs !== oldVal.fs) {
+      pushAction({ type: 'html', el: activeEl, oldVal, newVal });
+      pendingTextSnap = { el: activeEl, val: newVal };
+    }
+  });
+
+  /* ------------------------------------------------------------
+     INLINE SVG <text> POPOVER EDITOR
+  ------------------------------------------------------------ */
+  const svgInput = svgPop.querySelector('#es-svg-input');
+  function openSvgPop(textEl) {
+    activeSvgText = textEl;
+    svgInput.value = textEl.textContent;
+    const rect = textEl.getBoundingClientRect();
+    svgPop.classList.add('open');
+    svgPop.style.left = `${Math.max(14, Math.min(window.innerWidth - 310, rect.left))}px`;
+    svgPop.style.top = `${Math.max(62, Math.min(window.innerHeight - 135, rect.bottom + 10))}px`;
+    setTimeout(() => { svgInput.focus(); svgInput.select(); }, 20);
+  }
+
+  function closeSvgPop() { svgPop.classList.remove('open'); activeSvgText = null; }
+
+  function applySvgPop() {
+    if (!activeSvgText) return;
+    const oldVal = { t: activeSvgText.textContent, fs: activeSvgText.getAttribute('font-size') || '' };
+    activeSvgText.textContent = svgInput.value;
+    const newVal = { t: activeSvgText.textContent, fs: activeSvgText.getAttribute('font-size') || '' };
+    if (newVal.t !== oldVal.t) pushAction({ type: 'svg', el: activeSvgText, oldVal, newVal });
+    closeSvgPop();
+  }
+
+  svgPop.querySelector('#es-svg-ok').addEventListener('click', applySvgPop);
+  svgPop.querySelector('#es-svg-cancel').addEventListener('click', closeSvgPop);
+  svgPop.querySelector('#es-svg-sm').addEventListener('click', () => {
+    if (!activeSvgText) return;
+    const oldVal = { t: activeSvgText.textContent, fs: activeSvgText.getAttribute('font-size') || '' };
+    const cur = parseFloat(oldVal.fs || getComputedStyle(activeSvgText).fontSize) || 14;
+    const nextFs = Math.max(8, cur - 1.5).toFixed(1);
+    activeSvgText.setAttribute('font-size', nextFs);
+    pushAction({ type: 'svg', el: activeSvgText, oldVal, newVal: { t: oldVal.t, fs: nextFs } });
+  });
+  svgPop.querySelector('#es-svg-lg').addEventListener('click', () => {
+    if (!activeSvgText) return;
+    const oldVal = { t: activeSvgText.textContent, fs: activeSvgText.getAttribute('font-size') || '' };
+    const cur = parseFloat(oldVal.fs || getComputedStyle(activeSvgText).fontSize) || 14;
+    const nextFs = Math.min(48, cur + 1.5).toFixed(1);
+    activeSvgText.setAttribute('font-size', nextFs);
+    pushAction({ type: 'svg', el: activeSvgText, oldVal, newVal: { t: oldVal.t, fs: nextFs } });
+  });
+
+  /* ------------------------------------------------------------
+     CLEAN HTML SERIALIZATION & SAVE / EXPORT
+  ------------------------------------------------------------ */
+  function buildCleanHtml() {
+    commitPendingText();
+    const newRev = new Date().toISOString();
+    const clone = document.documentElement.cloneNode(true);
+
+    const cBody = clone.querySelector('body');
+    if (cBody) cBody.classList.remove('es-editing');
+    ['#es-bar', '#es-add-menu', '#es-block-bar', '#es-toolbar', '#es-img-bar', '#es-svg-pop', '#es-file-input', '#es-toast'].forEach((sel) => {
+      const n = clone.querySelector(sel);
+      if (n) n.remove();
+    });
+
+    clone.querySelectorAll('[data-es-editable]').forEach((el) => {
+      el.removeAttribute('contenteditable');
+      el.removeAttribute('spellcheck');
+      el.removeAttribute('data-es-editable');
+    });
+    clone.querySelectorAll('.es-block-hover, .es-drop-active').forEach((el) => {
+      el.classList.remove('es-block-hover', 'es-drop-active');
+    });
+
+    let meta = clone.querySelector('meta[name="es-rev"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'es-rev');
+      clone.querySelector('head')?.appendChild(meta);
+    }
+    meta.setAttribute('content', newRev);
+
+    clone.querySelectorAll('.overview-modal.open').forEach((m) => m.classList.remove('open'));
+    const cDeck = clone.querySelector('#deck, .deck');
+    if (cDeck) cDeck.style.transform = '';
+    const cMotorStage = clone.querySelector('#motorStage');
+    if (cMotorStage) {
+      cMotorStage.classList.remove('focus-mode');
+      cMotorStage.querySelectorAll('.focused').forEach((f) => f.classList.remove('focused'));
+    }
+    const cSlides = Array.from(clone.querySelectorAll('.slide'));
+    if (cSlides.length) {
+      cSlides.forEach((s, i) => {
+        s.classList.remove('active', 'prev');
+        if (i === 0) s.classList.add('active');
+      });
+      const counter = clone.querySelector('#slideCounter');
+      if (counter) counter.textContent = `01 / ${String(cSlides.length).padStart(2, '0')}`;
+      const prog = clone.querySelector('#progressFill');
+      if (prog) prog.style.width = `${(1 / cSlides.length) * 100}%`;
+    }
+    const timer = clone.querySelector('#timerPill');
+    if (timer) {
+      timer.textContent = '00:00';
+      timer.classList.remove('green', 'warn');
+    }
+
+    return { html: '<!DOCTYPE html>\n' + clone.outerHTML, rev: newRev };
+  }
+
+  function downloadHtml(html, filename) {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function getSuggestedFilename() {
+    const part = (location.pathname || '').split('/').pop();
+    return part && part.endsWith('.html') ? part : 'presentation-edited.html';
+  }
+
+  async function saveHtml(forceDownload) {
+    const { html, rev } = buildCleanHtml();
+    const name = getSuggestedFilename();
+    if (!forceDownload && window.showSaveFilePicker) {
+      try {
+        if (!fileHandle) {
+          fileHandle = await window.showSaveFilePicker({
+            suggestedName: name,
+            types: [{ description: 'HTML Presentation', accept: { 'text/html': ['.html'] } }]
+          });
+        }
+        const writable = await fileHandle.createWritable();
+        await writable.write(html);
+        await writable.close();
+        getRevMeta().setAttribute('content', rev);
+        clearDraft();
+        showToast('Saved directly to file ✓', 2200);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    downloadHtml(html, name);
+    getRevMeta().setAttribute('content', rev);
+    clearDraft();
+    showToast(`Downloaded ${name} ✓`, 2600);
+  }
+
+  window.__esBuildCleanHtml = buildCleanHtml;
+
+  /* ------------------------------------------------------------
+     BAR BINDINGS
+  ------------------------------------------------------------ */
+  bar.querySelector('#es-enter').addEventListener('click', () => setEditMode(true));
+  bar.querySelector('#es-done').addEventListener('click', () => setEditMode(false));
+  bar.querySelector('#es-save').addEventListener('click', () => saveHtml(false));
+  bar.querySelector('#es-export').addEventListener('click', () => saveHtml(true));
+
+  btnUndo.addEventListener('click', () => {
+    commitPendingText();
+    if (historyIdx < 0) return;
+    runUndoRedo(history[historyIdx], true);
+    historyIdx--;
+    updateHistoryButtons();
+  });
+
+  btnRedo.addEventListener('click', () => {
+    if (historyIdx >= history.length - 1) return;
+    historyIdx++;
+    runUndoRedo(history[historyIdx], false);
+    updateHistoryButtons();
+  });
+
+  /* ------------------------------------------------------------
+     OFFER DRAFT RESTORE (ONLY IF REV MATCHES!)
+  ------------------------------------------------------------ */
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const curRev = getRevMeta().getAttribute('content') || 'initial';
+      const arr = parsed && parsed.slidesHtml;
+      if (parsed && parsed.rev === curRev && Array.isArray(arr)) {
+        const curHtml = snapshotSlideHtml();
+        const differs = arr.length === curHtml.length && arr.some((h, i) => h !== curHtml[i]);
+        if (differs) {
+          showToast('Unsaved edits found in browser', 0, [
+            {
+              label: 'Restore',
+              onClick: () => {
+                const slides = getSlideNodes();
+                arr.forEach((h, i) => { if (slides[i] && h !== curHtml[i]) slides[i].innerHTML = h; });
+                dirty = true;
+                window.dispatchEvent(new Event('resize'));
+                showToast('Draft restored — press E to keep editing', 2600);
+              }
+            },
+            {
+              label: 'Discard',
+              ghost: true,
+              onClick: () => { clearDraft(); showToast('Draft discarded', 1800); }
+            }
+          ]);
+        }
+      }
+    }
+  } catch (_) {}
+})();
+</script>
+<!-- ES-EDITOR:END -->
